@@ -38,3 +38,15 @@
 - FR19: Every complaint shall have a unique ID.
 - FR20: Every complaint shall have a creation date.
 - FR21: The complaint shall have one of three statuses: Pending, In Progress or Resolved.
+
+# Non-Functional Requirements
+
+1. **Security:** Passwords must be securely hashed and protected routes must use authentication.
+2. **Authorization:** Users must only access features permitted by their roles.
+3. **Performance:** The application should respond to normal user requests within a reasonable time.
+4. **Usability:** The interface should be simple and understandable.
+5. **Reliability:** The application should handle invalid inputs and errors without crashing.
+6. **Maintainability:** The source code should be organized into reusable components and modules.
+7. **Compatibility:** The application should work on commonly used modern desktop and mobile browsers.
+8. **Data Integrity:** Complaint information must be stored consistently and linked to the correct user.
+9. **Privacy:** Users should not be able to access other citizens' private account information.
