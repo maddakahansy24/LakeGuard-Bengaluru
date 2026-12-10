@@ -16,7 +16,6 @@ const ensureUploadDirExists = () => {
 const diskStorage = multer.diskStorage({
   destination(_req, _file, cb) {
     try {
-      assertStorageConfigured();
       ensureUploadDirExists();
       cb(null, storageConfig.localUploadDir);
     } catch (error) {
@@ -48,7 +47,9 @@ const imageFileFilter = (_req, file, cb) => {
 };
 
 const upload = multer({
-  storage: diskStorage,
+  storage: storageConfig.provider === "cloudinary"
+    ? multer.memoryStorage()
+    : diskStorage,
   fileFilter: imageFileFilter,
   limits: {
     fileSize: storageConfig.maxFileSizeBytes,
@@ -57,14 +58,12 @@ const upload = multer({
 });
 
 /**
- * Accepts optional single file under field name "image" for multipart/form-data
- * requests, and passes through application/json requests seamlessly.
+ * Accepts an optional image field for multipart/form-data requests.
+ * Cloudinary mode buffers the validated image in memory for direct upload.
  */
 export const uploadComplaintImage = (req, res, next) => {
   const contentType = req.headers["content-type"] || "";
-  if (!contentType.includes("multipart/form-data")) {
-    return next();
-  }
+  if (!contentType.includes("multipart/form-data")) return next();
 
   try {
     assertStorageConfigured();
@@ -77,7 +76,5 @@ export const uploadComplaintImage = (req, res, next) => {
 };
 
 export const removeUploadedFileQuietly = (file) => {
-  if (file?.path) {
-    fs.unlink(file.path, () => {});
-  }
+  if (file?.path) fs.unlink(file.path, () => {});
 };
