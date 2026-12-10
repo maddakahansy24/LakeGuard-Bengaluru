@@ -6,6 +6,7 @@ import cors from "cors";
 import mongoose from "mongoose";
 import connectDB from "./config/db.js";
 import { storageConfig } from "./config/storage.js";
+import { assertStorageConfigured } from "./config/storage.js";
 import authRoutes from "./routes/authRoutes.js";
 import complaintRoutes from "./routes/complaintRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
@@ -100,6 +101,7 @@ const isMainModule =
 if (isMainModule) {
   const startServer = async () => {
     try {
+      assertStorageConfigured();
       await connectDB();
 
       app.listen(PORT, () => {
