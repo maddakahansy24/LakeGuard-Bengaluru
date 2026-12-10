@@ -3,7 +3,8 @@ import Complaint, {
   COMPLAINT_STATUSES,
 } from "../models/Complaint.js";
 import User from "../models/User.js";
-import { buildUploadedFileUrl } from "../config/storage.js";
+import { buildUploadedFileUrl, storageConfig } from "../config/storage.js";
+import { uploadImageToCloudinary, deleteImageFromCloudinary } from "../utils/cloudinary.js";
 import { removeUploadedFileQuietly } from "../middleware/uploadMiddleware.js";
 import { sendError, sendSuccess } from "../utils/apiResponse.js";
 import {
@@ -23,10 +24,9 @@ const populateComplaint = (query) =>
  * @access  Private (Citizen / Authenticated user)
  */
 export const createComplaint = async (req, res, next) => {
+  let cloudinaryPublicId;
   const rejectWithCleanup = (statusCode, message) => {
-    if (req.file) {
-      removeUploadedFileQuietly(req.file);
-    }
+    if (req.file) removeUploadedFileQuietly(req.file);
     return sendError(res, statusCode, message);
   };
 
@@ -61,7 +61,13 @@ export const createComplaint = async (req, res, next) => {
 
     let resolvedImageUrl = "";
     if (req.file) {
-      resolvedImageUrl = buildUploadedFileUrl(req.file);
+      if (storageConfig.provider === "cloudinary") {
+        const uploaded = await uploadImageToCloudinary(req.file);
+        resolvedImageUrl = uploaded.url;
+        cloudinaryPublicId = uploaded.publicId;
+      } else {
+        resolvedImageUrl = buildUploadedFileUrl(req.file);
+      }
     } else if (typeof imageUrl === "string" && imageUrl.trim()) {
       if (!isValidImageUrl(imageUrl)) {
         return rejectWithCleanup(
@@ -88,8 +94,11 @@ export const createComplaint = async (req, res, next) => {
       complaint: populated,
     });
   } catch (error) {
-    if (req.file) {
-      removeUploadedFileQuietly(req.file);
+    if (req.file) removeUploadedFileQuietly(req.file);
+    if (cloudinaryPublicId) {
+      try { await deleteImageFromCloudinary(cloudinaryPublicId); } catch (cleanupError) {
+        console.error("Cloudinary cleanup failed:", cleanupError.message);
+      }
     }
     return next(error);
   }
