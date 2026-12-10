@@ -1,6 +1,7 @@
 import {
   Camera,
   Clock,
+  Eye,
   FileText,
   MapPin,
   MessageSquareText,
@@ -14,6 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { complaintService } from '../api/services'
 import AlertBanner from '../components/AlertBanner'
 import ComplaintImage from '../components/ComplaintImage'
+import ComplaintInspectionModal from '../components/ComplaintInspectionModal'
 import Navbar from '../components/Navbar'
 import SearchableLakeSelect from '../components/SearchableLakeSelect'
 import { StatusBadge } from '../components/StatusBadge'
@@ -44,6 +46,7 @@ export default function CitizenDashboard() {
   const [statusFilter, setStatusFilter] = useState('')
   const [loadingList, setLoadingList] = useState(true)
   const [listError, setListError] = useState('')
+  const [selectedComplaint, setSelectedComplaint] = useState(null)
 
   const fileInputRef = useRef(null)
 
@@ -73,6 +76,21 @@ export default function CitizenDashboard() {
   useEffect(() => {
     fetchMyComplaints(statusFilter)
   }, [fetchMyComplaints, statusFilter])
+
+  const handleOpenDetails = async (complaint) => {
+    setSelectedComplaint(complaint)
+    try {
+      const response = await complaintService.getComplaintById(complaint._id)
+      const fresh = response?.data?.complaint
+      if (fresh) {
+        setSelectedComplaint((current) =>
+          current?._id === fresh._id ? fresh : current
+        )
+      }
+    } catch {
+      // Keep the already-loaded complaint visible if background refresh fails
+    }
+  }
 
   const clearSelectedFile = () => {
     if (previewUrl) {
@@ -198,10 +216,14 @@ export default function CitizenDashboard() {
               />
 
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <label
+                  htmlFor="citizen-lake-select"
+                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-600"
+                >
                   Lake Name <span className="text-red-600">*</span>
                 </label>
                 <SearchableLakeSelect
+                  buttonId="citizen-lake-select"
                   selectedOption={selectedLakeOption}
                   customLakeName={customLakeName}
                   onSelectOption={setSelectedLakeOption}
@@ -291,7 +313,7 @@ export default function CitizenDashboard() {
                   ref={fileInputRef}
                   id="complaint-photo"
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                   disabled={submitting}
                   onChange={handleFileChange}
                   className="sr-only"
@@ -460,7 +482,7 @@ export default function CitizenDashboard() {
                         {complaint.description}
                       </p>
 
-                      <div className="mt-auto pt-4">
+                      <div className="mt-auto space-y-2.5 pt-4">
                         <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
@@ -473,12 +495,21 @@ export default function CitizenDashboard() {
                               </span>
                             )}
                           </div>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-700">
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-700">
                             {complaint.remarks?.trim()
                               ? complaint.remarks
                               : 'Awaiting official review and inspection notes.'}
                           </p>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDetails(complaint)}
+                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          View Full Details
+                        </button>
                       </div>
                     </div>
                   </article>
@@ -488,6 +519,12 @@ export default function CitizenDashboard() {
           </section>
         </div>
       </main>
+
+      <ComplaintInspectionModal
+        complaint={selectedComplaint}
+        onClose={() => setSelectedComplaint(null)}
+        canEdit={false}
+      />
     </div>
   )
 }

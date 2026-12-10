@@ -6,7 +6,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { complaintService } from '../api/services'
 import AlertBanner from '../components/AlertBanner'
 import ComplaintImage from '../components/ComplaintImage'
@@ -35,8 +35,15 @@ export default function OfficialDashboard() {
   const [actionMessage, setActionMessage] = useState('')
 
   const [selectedComplaint, setSelectedComplaint] = useState(null)
+  const activeRequestRef = useRef(null)
 
   const fetchComplaints = useCallback(async () => {
+    if (activeRequestRef.current) {
+      activeRequestRef.current.abort()
+    }
+    const controller = new AbortController()
+    activeRequestRef.current = controller
+
     setLoading(true)
     setError('')
     try {
@@ -49,12 +56,21 @@ export default function OfficialDashboard() {
         params.assignedToMe = 'true'
       }
 
-      const response = await complaintService.getAllComplaints(params)
+      const response = await complaintService.getAllComplaints(params, {
+        signal: controller.signal,
+      })
+      if (activeRequestRef.current !== controller) return
       setComplaints(response?.data?.complaints || [])
     } catch (err) {
+      if (err?.code === 'ERR_CANCELED' || err?.name === 'CanceledError' || err?.name === 'AbortError') {
+        return
+      }
+      if (activeRequestRef.current !== controller) return
       setError(getApiErrorMessage(err, 'Failed to fetch complaints queue.'))
     } finally {
-      setLoading(false)
+      if (activeRequestRef.current === controller) {
+        setLoading(false)
+      }
     }
   }, [statusFilter, categoryFilter, lakeSearch, assignedToMe])
 
@@ -62,7 +78,12 @@ export default function OfficialDashboard() {
     const timer = setTimeout(() => {
       fetchComplaints()
     }, 200)
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      if (activeRequestRef.current) {
+        activeRequestRef.current.abort()
+      }
+    }
   }, [fetchComplaints])
 
   const handleResetFilters = () => {
@@ -76,9 +97,13 @@ export default function OfficialDashboard() {
     const response = await complaintService.updateComplaintStatus(complaintId, payload)
     const updated = response?.data?.complaint
     if (updated) {
-      setComplaints((prev) =>
-        prev.map((item) => (item._id === updated._id ? updated : item))
-      )
+      if (statusFilter && updated.status !== statusFilter) {
+        setComplaints((prev) => prev.filter((item) => item._id !== updated._id))
+      } else {
+        setComplaints((prev) =>
+          prev.map((item) => (item._id === updated._id ? updated : item))
+        )
+      }
     }
     setActionMessage('Complaint status and official remarks updated.')
   }

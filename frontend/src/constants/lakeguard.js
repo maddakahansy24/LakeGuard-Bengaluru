@@ -39,7 +39,12 @@ export const BENGALURU_LAKES = [
 export const OTHER_LAKE_OPTION = 'Other (Specify)'
 
 export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024
-export const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+export const ALLOWED_IMAGE_TYPES = [
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]
 
 export const STATUS_BADGE_CLASSES = {
   Pending: 'bg-amber-50 text-amber-800 border-amber-200',
@@ -58,7 +63,9 @@ export function resolveImageUrl(imageUrl) {
   const trimmed = imageUrl.trim()
   if (!trimmed) return ''
   if (/^https?:\/\//i.test(trimmed)) return trimmed
-  const baseUrl = (import.meta.env.VITE_IMAGE_BASE_URL || '').replace(/\/+$/, '')
+  const baseUrl = (
+    import.meta.env.VITE_IMAGE_BASE_URL ?? 'http://localhost:5000'
+  ).replace(/\/+$/, '')
   const normalizedPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`
   return baseUrl ? `${baseUrl}${normalizedPath}` : normalizedPath
 }

@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import {
   TOKEN_STORAGE_KEY,
   UNAUTHORIZED_EVENT,
@@ -35,13 +43,16 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY))
   const [user, setUser] = useState(() => readStoredUser())
   const [initializing, setInitializing] = useState(() => Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)))
+  const skipNextHydrationRef = useRef(false)
 
   const persistSession = useCallback((nextToken, nextUser) => {
     const normalized = normalizeUser(nextUser)
+    skipNextHydrationRef.current = true
     localStorage.setItem(TOKEN_STORAGE_KEY, nextToken)
     localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(normalized))
     setToken(nextToken)
     setUser(normalized)
+    setInitializing(false)
     return normalized
   }, [])
 
@@ -65,6 +76,12 @@ export function AuthProvider({ children }) {
 
     const hydrateProfile = async () => {
       if (!token) {
+        setInitializing(false)
+        return
+      }
+
+      if (skipNextHydrationRef.current) {
+        skipNextHydrationRef.current = false
         setInitializing(false)
         return
       }

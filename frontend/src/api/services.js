@@ -56,22 +56,26 @@ export const complaintService = {
     return data
   },
 
-  async getMyComplaints(params = {}) {
+  async getMyComplaints(params = {}, options = {}) {
     const { data } = await apiClient.get('/complaints/my', {
       params: buildCleanParams(params),
+      signal: options.signal,
     })
     return data
   },
 
-  async getAllComplaints(params = {}) {
+  async getAllComplaints(params = {}, options = {}) {
     const { data } = await apiClient.get('/complaints', {
       params: buildCleanParams(params),
+      signal: options.signal,
     })
     return data
   },
 
-  async getComplaintById(id) {
-    const { data } = await apiClient.get(`/complaints/${id}`)
+  async getComplaintById(id, options = {}) {
+    const { data } = await apiClient.get(`/complaints/${id}`, {
+      signal: options.signal,
+    })
     return data
   },
 

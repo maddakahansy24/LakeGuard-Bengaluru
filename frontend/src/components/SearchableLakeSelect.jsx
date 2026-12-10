@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { BENGALURU_LAKES, OTHER_LAKE_OPTION } from '../constants/lakeguard'
 
 export default function SearchableLakeSelect({
+  buttonId = 'lake-select-trigger',
   selectedOption,
   customLakeName,
   onSelectOption,
@@ -11,7 +12,9 @@ export default function SearchableLakeSelect({
 }) {
   const [isOpen, setIsOpen] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
+  const [activeIndex, setActiveIndex] = useState(0)
   const containerRef = useRef(null)
+  const triggerRef = useRef(null)
   const searchInputRef = useRef(null)
 
   useEffect(() => {
@@ -39,10 +42,26 @@ export default function SearchableLakeSelect({
     return BENGALURU_LAKES.filter((lake) => lake.toLowerCase().includes(query))
   }, [searchTerm])
 
+  const allOptions = useMemo(
+    () => [...filteredLakes, OTHER_LAKE_OPTION],
+    [filteredLakes]
+  )
+
+  const handleClose = (restoreFocus = false) => {
+    setIsOpen(false)
+    setSearchTerm('')
+    if (restoreFocus) {
+      triggerRef.current?.focus()
+    }
+  }
+
   const handleToggle = () => {
     setIsOpen((prev) => {
       const next = !prev
-      if (!next) {
+      if (next) {
+        const selectedIdx = allOptions.indexOf(selectedOption)
+        setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0)
+      } else {
         setSearchTerm('')
       }
       return next
@@ -51,14 +70,65 @@ export default function SearchableLakeSelect({
 
   const handleChoose = (option) => {
     onSelectOption(option)
-    setIsOpen(false)
-    setSearchTerm('')
+    handleClose(true)
+  }
+
+  const handleKeyDown = (event) => {
+    if (!isOpen) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        setIsOpen(true)
+        const selectedIdx = allOptions.indexOf(selectedOption)
+        setActiveIndex(selectedIdx >= 0 ? selectedIdx : 0)
+      }
+      return
+    }
+
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      handleClose(true)
+      return
+    }
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActiveIndex((prev) => (prev + 1) % allOptions.length)
+      return
+    }
+
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActiveIndex((prev) => (prev - 1 + allOptions.length) % allOptions.length)
+      return
+    }
+
+    if (event.key === 'Home') {
+      event.preventDefault()
+      setActiveIndex(0)
+      return
+    }
+
+    if (event.key === 'End') {
+      event.preventDefault()
+      setActiveIndex(allOptions.length - 1)
+      return
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      const chosen = allOptions[activeIndex]
+      if (chosen) {
+        handleChoose(chosen)
+      }
+    }
   }
 
   return (
-    <div ref={containerRef} className="space-y-2">
+    <div ref={containerRef} onKeyDown={handleKeyDown} className="space-y-2">
       <div className="relative">
         <button
+          ref={triggerRef}
+          id={buttonId}
           type="button"
           disabled={disabled}
           onClick={handleToggle}
@@ -84,27 +154,36 @@ export default function SearchableLakeSelect({
                 <input
                   ref={searchInputRef}
                   type="text"
+                  aria-label="Search Bengaluru lakes"
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => {
+                    setSearchTerm(e.target.value)
+                    setActiveIndex(0)
+                  }}
                   placeholder="Search Bengaluru lakes..."
                   className="w-full rounded border border-slate-300 bg-white py-1.5 pr-3 pl-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
                 />
               </div>
             </div>
 
-            <ul role="listbox" className="max-h-56 overflow-y-auto py-1 text-sm">
-              {filteredLakes.map((lake) => {
+            <ul role="listbox" aria-label="Bengaluru lakes" className="max-h-56 overflow-y-auto py-1 text-sm">
+              {filteredLakes.map((lake, idx) => {
                 const isSelected = selectedOption === lake
+                const isActive = activeIndex === idx
                 return (
-                  <li key={lake}>
+                  <li key={lake} role="option" aria-selected={isSelected}>
                     <button
                       type="button"
+                      tabIndex={-1}
+                      onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => handleChoose(lake)}
-                      className={`flex w-full items-center justify-between px-3 py-2 text-left transition hover:bg-slate-100 ${
-                        isSelected
-                          ? 'bg-slate-100 font-semibold text-slate-900'
-                          : 'text-slate-700'
-                      }`}
+                      className={`flex w-full items-center justify-between px-3 py-2 text-left transition ${
+                        isActive
+                          ? 'bg-slate-100 text-slate-900'
+                          : isSelected
+                            ? 'bg-slate-50 font-semibold text-slate-900'
+                            : 'text-slate-700 hover:bg-slate-100'
+                      } ${isSelected ? 'font-semibold' : ''}`}
                     >
                       <span className="flex items-center gap-2">
                         <MapPin className="h-3.5 w-3.5 text-slate-400" />
@@ -124,14 +203,20 @@ export default function SearchableLakeSelect({
                 </li>
               )}
 
-              <li className="mt-1 border-t border-slate-200 pt-1">
+              <li
+                role="option"
+                aria-selected={selectedOption === OTHER_LAKE_OPTION}
+                className="mt-1 border-t border-slate-200 pt-1"
+              >
                 <button
                   type="button"
+                  tabIndex={-1}
+                  onMouseEnter={() => setActiveIndex(filteredLakes.length)}
                   onClick={() => handleChoose(OTHER_LAKE_OPTION)}
-                  className={`flex w-full items-center justify-between px-3 py-2 text-left font-medium transition hover:bg-slate-100 ${
-                    selectedOption === OTHER_LAKE_OPTION
+                  className={`flex w-full items-center justify-between px-3 py-2 text-left font-medium transition ${
+                    activeIndex === filteredLakes.length || selectedOption === OTHER_LAKE_OPTION
                       ? 'bg-slate-100 text-slate-900'
-                      : 'text-slate-700'
+                      : 'text-slate-700 hover:bg-slate-100'
                   }`}
                 >
                   <span>{OTHER_LAKE_OPTION}</span>
@@ -147,6 +232,7 @@ export default function SearchableLakeSelect({
         <div>
           <input
             type="text"
+            aria-label="Custom Bengaluru lake name"
             value={customLakeName}
             onChange={(e) => onCustomLakeChange(e.target.value)}
             disabled={disabled}

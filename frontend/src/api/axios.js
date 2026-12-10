@@ -4,7 +4,9 @@ export const TOKEN_STORAGE_KEY = 'lakeguard_token'
 export const USER_STORAGE_KEY = 'lakeguard_user'
 export const UNAUTHORIZED_EVENT = 'lakeguard:unauthorized'
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL
+const apiBaseUrl = (
+  import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api'
+).replace(/\/+$/, '')
 
 const apiClient = axios.create({
   baseURL: apiBaseUrl,
@@ -37,11 +39,6 @@ apiClient.interceptors.response.use(
     if (status === 401 && !isAuthAttempt) {
       clearStoredAuth()
       window.dispatchEvent(new CustomEvent(UNAUTHORIZED_EVENT))
-
-      const currentPath = window.location.pathname
-      if (currentPath !== '/login' && currentPath !== '/register') {
-        window.location.replace('/login')
-      }
     }
 
     return Promise.reject(error)
